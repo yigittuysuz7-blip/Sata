@@ -53,4 +53,71 @@ jobs:
           import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
           import net.fabricmc.fabric.api.client.screen.v1.Screens;
           import net.minecraft.client.MinecraftClient;
-          import net.minecraft.client
+          import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+          import net.minecraft.client.gui.screen.ingame.HandledScreen;
+          import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
+          import net.minecraft.client.gui.widget.ButtonWidget;
+          import net.minecraft.client.option.KeyBinding;
+          import net.minecraft.client.util.InputUtil;
+          import net.minecraft.entity.player.PlayerInventory;
+          import net.minecraft.screen.ScreenHandler;
+          import net.minecraft.screen.slot.Slot;
+          import net.minecraft.screen.slot.SlotActionType;
+          import net.minecraft.text.Text;
+          import net.minecraft.util.hit.HitResult;
+          import org.lwjgl.glfw.GLFW;
+
+          public class YardimciMod implements ClientModInitializer {
+              private boolean acik = false;
+              private int sayac = 0;
+
+              @Override
+              public void onInitializeClient() {
+                  KeyBinding tus = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                          "Oto tiklama ac/kapat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "Yardimci Mod"));
+
+                  ClientTickEvents.START_CLIENT_TICK.register(client -> {
+                      while (tus.wasPressed()) {
+                          acik = !acik;
+                          if (client.player != null) {
+                              client.player.sendMessage(Text.literal("Oto tiklama: " + (acik ? "ACIK" : "KAPALI")), true);
+                          }
+                      }
+                      boolean blok = client.crosshairTarget != null
+                              && client.crosshairTarget.getType() == HitResult.Type.BLOCK;
+                      if (!acik || client.player == null || client.currentScreen != null
+                              || !client.options.attackKey.isPressed() || blok) {
+                          sayac = 0;
+                          return;
+                      }
+                      if (++sayac >= 2) {
+                          sayac = 0;
+                          KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(client.options.attackKey));
+                      }
+                  });
+
+                  ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+                      if (!(screen instanceof GenericContainerScreen) && !(screen instanceof ShulkerBoxScreen)) return;
+                      ScreenHandler menu = ((HandledScreen<?>) screen).getScreenHandler();
+                      int satir = (menu.slots.size() - 36) / 9;
+                      int x = (width + 176) / 2 + 4;
+                      int y = (height - (114 + satir * 18)) / 2;
+                      Screens.getButtons(screen).add(ButtonWidget
+                              .builder(Text.literal("Hepsini Koy"), b -> hepsiniKoy(client, menu))
+                              .dimensions(x, y, 74, 20).build());
+                  });
+              }
+
+              private void hepsiniKoy(MinecraftClient client, ScreenHandler menu) {
+                  if (client.player == null || client.interactionManager == null) return;
+                  for (Slot slot : menu.slots) {
+                      if (slot.inventory instanceof PlayerInventory && slot.hasStack()) {
+                          client.interactionManager.clickSlot(menu.syncId, slot.id, 0, SlotActionType.QUICK_MOVE, client.player);
+                      }
+                  }
+              }
+          }
+          E
+      - run: gradle build
+      - uses: actions/upload-artifact@v4
+        with: { name: yardimci-mod, path: build/libs/*.jar }
