@@ -83,6 +83,17 @@ jobs:
                               client.player.sendMessage(Text.literal("Oto tiklama: " + (acik ? "ACIK" : "KAPALI")), true);
                           }
                       }
+                      if (acik && client.currentScreen instanceof GenericContainerScreen ekran
+                              && GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS) {
+                          if (++sayac >= 2) {
+                              sayac = 0;
+                              double fx = client.mouse.getX() * ekran.width / client.getWindow().getWidth();
+                              double fy = client.mouse.getY() * ekran.height / client.getWindow().getHeight();
+                              ekran.mouseClicked(fx, fy, 0);
+                              ekran.mouseReleased(fx, fy, 0);
+                          }
+                          return;
+                      }
                       boolean blok = client.crosshairTarget != null
                               && client.crosshairTarget.getType() == HitResult.Type.BLOCK;
                       if (!acik || client.player == null || client.currentScreen != null
