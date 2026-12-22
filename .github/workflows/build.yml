@@ -27,4 +27,124 @@ jobs:
           dependencies {
               minecraft 'com.mojang:minecraft:1.21.1'
               mappings 'net.fabricmc:yarn:1.21.1+build.3:v2'
-              m
+              modImplementation 'net.fabricmc:fabric-loader:0.16.5'
+              modImplementation 'net.fabricmc.fabric-api:fabric-api:0.102.0+1.21.1'
+          }
+          tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
+          E
+          echo 'org.gradle.jvmargs=-Xmx2G' > gradle.properties
+          cat > src/main/resources/fabric.mod.json <<'E'
+          {
+            "schemaVersion": 1,
+            "id": "yardimci",
+            "version": "1.0.0",
+            "name": "Yardimci Mod",
+            "environment": "client",
+            "entrypoints": { "client": ["yardimci.YardimciMod"] },
+            "depends": { "minecraft": "1.21.1", "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
+          }
+          E
+          cat > src/main/java/yardimci/YardimciMod.java <<'E'
+          package yardimci;
+
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+          import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+          import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+          import net.fabricmc.fabric.api.client.screen.v1.Screens;
+          import net.minecraft.client.MinecraftClient;
+          import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+          import net.minecraft.client.gui.screen.ingame.HandledScreen;
+          import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+          import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
+          import net.minecraft.client.gui.widget.ButtonWidget;
+          import net.minecraft.client.option.KeyBinding;
+          import net.minecraft.client.util.InputUtil;
+          import net.minecraft.entity.player.PlayerInventory;
+          import net.minecraft.screen.ScreenHandler;
+          import net.minecraft.screen.slot.Slot;
+          import net.minecraft.screen.slot.SlotActionType;
+          import net.minecraft.text.Text;
+          import net.minecraft.util.hit.HitResult;
+          import org.lwjgl.glfw.GLFW;
+
+          public class YardimciMod implements ClientModInitializer {
+              private boolean acik = false;
+              private int sayac = 0;
+
+              @Override
+              public void onInitializeClient() {
+                  KeyBinding tus = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                          "Oto tiklama ac/kapat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "Yardimci Mod"));
+
+                  ClientTickEvents.START_CLIENT_TICK.register(client -> {
+                      while (tus.wasPressed()) {
+                          acik = !acik;
+                          if (client.player != null) {
+                              client.player.sendMessage(Text.literal("Oto tiklama: " + (acik ? "ACIK" : "KAPALI")), true);
+                          }
+                      }
+                      if (acik && client.currentScreen instanceof GenericContainerScreen ekran
+                              && GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS) {
+                          if (++sayac >= 2) {
+                              sayac = 0;
+                              double fx = client.mouse.getX() * ekran.width / client.getWindow().getWidth();
+                              double fy = client.mouse.getY() * ekran.height / client.getWindow().getHeight();
+                              ekran.mouseClicked(fx, fy, 0);
+                              ekran.mouseReleased(fx, fy, 0);
+                          }
+                          return;
+                      }
+                      boolean blok = client.crosshairTarget != null
+                              && client.crosshairTarget.getType() == HitResult.Type.BLOCK;
+                      if (!acik || client.player == null || client.currentScreen != null
+                              || !client.options.attackKey.isPressed() || blok) {
+                          sayac = 0;
+                          return;
+                      }
+                      if (++sayac >= 2) {
+                          sayac = 0;
+                          KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(client.options.attackKey));
+                      }
+                  });
+
+                  ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+                      if (screen instanceof InventoryScreen envanter) {
+                          Screens.getButtons(screen).add(ButtonWidget
+                                  .builder(Text.literal("Hepsini At"), b -> hepsiniAt(client, envanter.getScreenHandler()))
+                                  .dimensions(width / 2 - 37, (height - 166) / 2 - 24, 74, 20).build());
+                          return;
+                      }
+                      if (!(screen instanceof GenericContainerScreen) && !(screen instanceof ShulkerBoxScreen)) return;
+                      ScreenHandler menu = ((HandledScreen<?>) screen).getScreenHandler();
+                      int satir = (menu.slots.size() - 36) / 9;
+                      int x = (width + 176) / 2 + 4;
+                      int y = (height - (114 + satir * 18)) / 2;
+                      Screens.getButtons(screen).add(ButtonWidget
+                              .builder(Text.literal("Hepsini Koy"), b -> hepsiniKoy(client, menu))
+                              .dimensions(x, y, 74, 20).build());
+                  });
+              }
+
+              private void hepsiniKoy(MinecraftClient client, ScreenHandler menu) {
+                  if (client.player == null || client.interactionManager == null) return;
+                  for (Slot slot : menu.slots) {
+                      if (slot.inventory instanceof PlayerInventory && slot.hasStack()) {
+                          client.interactionManager.clickSlot(menu.syncId, slot.id, 0, SlotActionType.QUICK_MOVE, client.player);
+                      }
+                  }
+              }
+
+              private void hepsiniAt(MinecraftClient client, ScreenHandler menu) {
+                  if (client.player == null || client.interactionManager == null) return;
+                  for (Slot slot : menu.slots) {
+                      if (slot.inventory instanceof PlayerInventory && slot.getIndex() < 36 && slot.hasStack()) {
+                          client.interactionManager.clickSlot(menu.syncId, slot.id, 1, SlotActionType.THROW, client.player);
+                      }
+                  }
+              }
+          }
+          E
+      - run: gradle build
+      - uses: actions/upload-artifact@v4
+        with: { name: yardimci-mod, path: build/libs/*.jar }
